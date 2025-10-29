@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Börsenstatus – Mini</title>
+  <script src="https://unpkg.com/luxon@3/build/global/luxon.min.js"></script>
+  <style>
+    :root{ --green:#17c964; --red:#f21361; --text:#111; --muted:#666; }
+    @media (prefers-color-scheme: dark){ :root{ --text:#eee; --muted:#aaa; } }
+    html,body{ margin:0; font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial; background:transparent; color:var(--text); }
+    .bar{ display:flex; align-items:center; justify-content:center; gap:12px; padding:8px; }
+    .flagbox{ display:flex; flex-direction:column; align-items:center; gap:4px; }
+    .flag{ width:72px; height:auto; border-radius:6px; border:2px solid transparent; box-shadow: inset 0 0 0 1px rgba(0,0,0,.1); }
+    .flag.open{   border-color: rgba(23,201,100,.85); }
+    .flag.closed{ border-color: rgba(242,19,97,.85); }
+    .lbl{ font-size:10px; font-weight:700; padding:2px 6px; border-radius:999px; border:1px solid rgba(0,0,0,.1); }
+    .lbl.open{   color:#022b14; background:rgba(23,201,100,.18); border-color:rgba(23,201,100,.35); }
+    .lbl.closed{ color:#2b020f; background:rgba(242,19,97,.16); border-color:rgba(242,19,97,.3); }
+  </style>
+</head>
+<body>
+  <div id="bar" class="bar"></div>
+
+  <script>
+    const TARGET_TZ = "Europe/Berlin";
+    const DateTime = luxon.DateTime;
+    const EXCHANGES = [
+      { key:"london",  flag:"https://flagcdn.com/w80/gb.png", tz:"Europe/London",    open:"08:00", close:"16:30", weekdays:[1,2,3,4,5], alt:"London" },
+      { key:"newyork", flag:"https://flagcdn.com/w80/us.png", tz:"America/New_York", open:"09:30", close:"16:00", weekdays:[1,2,3,4,5], alt:"New York" },
+      { key:"tokyo",   flag:"https://flagcdn.com/w80/jp.png", tz:"Asia/Tokyo",       open:"09:00", close:"15:00", weekdays:[1,2,3,4,5], alt:"Tokyo" },
+      { key:"sydney",  flag:"https://flagcdn.com/w80/au.png", tz:"Australia/Sydney", open:"10:00", close:"16:00", weekdays:[1,2,3,4,5], alt:"Sydney" }
+    ];
+    function parseHM(t){ const [h,m]=t.split(":").map(Number); return {h,m}; }
+    function isOpenNow(ex, nowUtc = DateTime.utc()){
+      const localNow = nowUtc.setZone(ex.tz);
+      if(!ex.weekdays.includes(localNow.weekday)) return {open:false};
+      const {h:oh,m:om} = parseHM(ex.open);
+      const {h:ch,m:cm} = parseHM(ex.close);
+      const openT = localNow.set({hour:oh, minute:om});
+      const closeT= localNow.set({hour:ch, minute:cm});
+      return { open: localNow >= openT && localNow <= closeT };
+    }
+    const bar = document.getElementById('bar');
+    function render(){
+      const nowUtc = DateTime.utc();
+      bar.innerHTML = EXCHANGES.map(ex=>{
+        const st = isOpenNow(ex, nowUtc);
+        const cls = st.open ? 'open' : 'closed';
+        const txt = st.open ? 'OPEN' : 'CLOSED';
+        return `
+          <div class="flagbox">
+            <img class="flag ${cls}" src="${ex.flag}" alt="${ex.alt}">
+            <span class="lbl ${cls}">${txt}</span>
+          </div>
+        `;
+      }).join('');
+    }
+    render();
+    setInterval(render, 60*1000);
+  </script>
+</body>
+</html>
